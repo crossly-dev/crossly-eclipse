@@ -166,7 +166,7 @@ public class CoreTests {
                 for (String v : m.group(2).split(",")) values.add(v.replaceAll("^'|'$", ""));
                 eq(schema.types(m.group(1)), values);
             }
-            check(n == 7, "7 type pick lists, found " + n);
+            check(n == 8, "8 type pick lists, found " + n);
         });
 
         String corpus = System.getenv("RECIPES_DIR");
