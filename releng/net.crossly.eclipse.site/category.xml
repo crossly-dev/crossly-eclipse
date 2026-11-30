@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<site>
+   <description name="Crossly for Eclipse" url="https://crossly-dev.github.io/crossly-eclipse/">
+      Crossly automation recipes and workflow files in Eclipse: schema validation, did-you-mean quick fixes, hover docs and templates.
+   </description>
+   <feature id="net.crossly.eclipse.feature" version="0.0.0">
+      <category name="crossly"/>
+   </feature>
+   <category-def name="crossly" label="Crossly">
+      <description>
+         Crossly developer tools. https://crossly.net
+      </description>
+   </category-def>
+   <repository-reference location="https://download.eclipse.org/releases/latest/" enabled="true"/>
+</site>

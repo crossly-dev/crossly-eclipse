@@ -1,0 +1,12 @@
+target/
+build/
+bin/
+dist/
+pages/
+recipes-corpus/
+.metadata/
+.settings/
+.classpath
+.project
+.DS_Store
+.idea/

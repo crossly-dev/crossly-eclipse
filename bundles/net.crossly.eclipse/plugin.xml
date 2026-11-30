@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+
+   <!-- 1. JSON Schema validation and completion, offline: Wild Web Developer hands these associations to
+        its JSON language server (vscode-json-languageserver). Eclipse-BundleShape: dir makes the
+        platform:/plugin/ URLs translate to file: URLs the server can read. Each pattern is one glob
+        (no "!" exclusions), so recipe files under crossly-recipes/recipes/ are matched one folder deep
+        or more, which leaves recipes/all.json (the bundle) to the bundle schema. -->
+   <extension point="org.eclipse.wildwebdeveloper.json.schema">
+      <schema pattern="*.crossly-recipe.json" url="platform:/plugin/net.crossly.eclipse/schemas/automation-recipe-v1.json"/>
+      <schema pattern="**/crossly-recipes/recipes/*/**/*.json" url="platform:/plugin/net.crossly.eclipse/schemas/automation-recipe-v1.json"/>
+      <schema pattern="*.crossly-recipes.json" url="platform:/plugin/net.crossly.eclipse/schemas/automation-recipe-bundle-v1.json"/>
+      <schema pattern="**/crossly-recipes/recipes/all.json" url="platform:/plugin/net.crossly.eclipse/schemas/automation-recipe-bundle-v1.json"/>
+      <schema pattern="*.crossly-workflow.json" url="platform:/plugin/net.crossly.eclipse/schemas/workflow-v1.json"/>
+   </extension>
+
+   <!-- 2. "Did you mean" markers, refreshed as you type, with a quick fix. -->
+   <extension id="problem" name="Crossly Problem" point="org.eclipse.core.resources.markers">
+      <super type="org.eclipse.core.resources.problemmarker"/>
+      <super type="org.eclipse.core.resources.textmarker"/>
+      <persistent value="false"/>
+   </extension>
+   <extension point="org.eclipse.ui.genericeditor.reconcilers">
+      <reconciler
+            class="net.crossly.eclipse.ui.CrosslyReconciler"
+            contentType="org.eclipse.tm4e.language_pack.json"/>
+   </extension>
+   <extension point="org.eclipse.ui.ide.markerResolution">
+      <markerResolutionGenerator
+            class="net.crossly.eclipse.ui.CrosslyMarkerResolutions"
+            markerType="net.crossly.eclipse.problem"/>
+   </extension>
+
+   <!-- 3. Hover docs for types and keys. -->
+   <extension point="org.eclipse.ui.genericeditor.hoverProviders">
+      <hoverProvider
+            class="net.crossly.eclipse.ui.CrosslyHover"
+            contentType="org.eclipse.tm4e.language_pack.json"
+            id="net.crossly.eclipse.hover"
+            isBefore="org.eclipse.lsp4e.operations.hover.LSPTextHover"/>
+   </extension>
+
+   <!-- 4. Templates (Ctrl+Space), editable in Preferences > Crossly > Templates. -->
+   <extension point="org.eclipse.ui.editors.templates">
+      <contextTypeRegistry id="net.crossly.eclipse.templates"/>
+      <contextType
+            class="net.crossly.eclipse.ui.CrosslyContextType"
+            id="net.crossly.eclipse.templates.json"
+            name="Crossly JSON"
+            registryId="net.crossly.eclipse.templates"/>
+      <include file="templates/crossly-templates.xml"/>
+   </extension>
+   <extension point="org.eclipse.ui.genericeditor.contentAssistProcessors">
+      <contentAssistProcessor
+            class="net.crossly.eclipse.ui.CrosslyTemplateProcessor"
+            contentType="org.eclipse.tm4e.language_pack.json"/>
+   </extension>
+   <extension point="org.eclipse.ui.preferencePages">
+      <page
+            class="net.crossly.eclipse.ui.Preferences$Root"
+            id="net.crossly.eclipse.preferences"
+            name="Crossly"/>
+      <page
+            category="net.crossly.eclipse.preferences"
+            class="net.crossly.eclipse.ui.Preferences$Templates"
+            id="net.crossly.eclipse.preferences.templates"
+            name="Templates"/>
+   </extension>
+
+   <!-- 5. The Crossly menu. -->
+   <extension point="org.eclipse.ui.commands">
+      <category id="net.crossly.eclipse.commands" name="Crossly" description="Crossly developer tools"/>
+      <command
+            categoryId="net.crossly.eclipse.commands"
+            id="net.crossly.eclipse.openDocs"
+            name="Open Crossly Docs"
+            description="Open the Crossly developer docs (crossly.net/docs) in the browser"/>
+      <command
+            categoryId="net.crossly.eclipse.commands"
+            id="net.crossly.eclipse.createApiToken"
+            name="Create API Token"
+            description="Create a Crossly API token in the browser"/>
+      <command
+            categoryId="net.crossly.eclipse.commands"
+            id="net.crossly.eclipse.addMcpServer"
+            name="Add Crossly MCP Server..."
+            description="Show and copy the Crossly MCP server configuration (npx -y @crossly/mcp)"/>
+   </extension>
+   <extension point="org.eclipse.ui.handlers">
+      <handler class="net.crossly.eclipse.ui.Handlers$OpenDocs" commandId="net.crossly.eclipse.openDocs"/>
+      <handler class="net.crossly.eclipse.ui.Handlers$CreateApiToken" commandId="net.crossly.eclipse.createApiToken"/>
+      <handler class="net.crossly.eclipse.ui.Handlers$AddMcpServer" commandId="net.crossly.eclipse.addMcpServer"/>
+   </extension>
+   <extension point="org.eclipse.ui.commandImages">
+      <image commandId="net.crossly.eclipse.openDocs" icon="icons/crossly16.png"/>
+   </extension>
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="menu:org.eclipse.ui.main.menu?after=additions">
+         <menu id="net.crossly.eclipse.menu" label="Crossly" mnemonic="y">
+            <command commandId="net.crossly.eclipse.openDocs" style="push"/>
+            <command commandId="net.crossly.eclipse.createApiToken" style="push"/>
+            <separator name="mcp" visible="true"/>
+            <command commandId="net.crossly.eclipse.addMcpServer" style="push"/>
+         </menu>
+      </menuContribution>
+   </extension>
+
+</plugin>

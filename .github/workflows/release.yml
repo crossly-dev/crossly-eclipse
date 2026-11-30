@@ -1,0 +1,84 @@
+# On a v* tag: check the tag, test, build the p2 update site, zip + SHA256SUMS + build provenance,
+# attach the zip to a GitHub Release, and deploy the update site to GitHub Pages
+# (https://crossly-dev.github.io/crossly-eclipse/), the URL the Eclipse Marketplace listing installs from.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches the version (pom, MANIFEST.MF, feature.xml)
+        run: bash scripts/version.sh "$GITHUB_REF_NAME"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/gen-templates.js --check
+      - name: Unit tests
+        run: |
+          javac -Xlint:all -Werror -d build/tests bundles/net.crossly.eclipse/src/net/crossly/eclipse/core/*.java tests/CoreTests.java
+          java -cp build/tests:bundles/net.crossly.eclipse CoreTests
+      - name: Build the update site
+        run: mvn -B -ntp verify
+      - name: Collect the release zip
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          cp releng/net.crossly.eclipse.site/target/net.crossly.eclipse.site-*.zip "dist/crossly-eclipse-$version.zip"
+          (cd dist && sha256sum *.zip > SHA256SUMS && cat SHA256SUMS)
+          unzip -l "dist/crossly-eclipse-$version.zip"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: update-site-zip
+          path: dist/
+      - name: Update site for GitHub Pages
+        run: |
+          mkdir -p pages
+          cp -r releng/net.crossly.eclipse.site/target/repository/. pages/
+          version="${GITHUB_REF_NAME#v}"
+          sed "s/@VERSION@/$version/g" releng/pages-index.html > pages/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: pages/
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=$(awk -v h="## [${GITHUB_REF_NAME#v}]" 'index($0, h) == 1 {f=1; next} /^## / && f {exit} /^\[/ && f {exit} f' CHANGELOG.md)
+          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes "${notes:-See CHANGELOG.md}" --verify-tag
+
+  # The Eclipse Marketplace has no upload API: a listing points at an update site URL and installs
+  # from it. Deploying the update site to GitHub Pages is what publishes a release to Marketplace
+  # users. It is on by default; set the repository variable PUBLISH_UPDATE_SITE to 'false' to skip it.
+  pages:
+    needs: release
+    if: vars.PUBLISH_UPDATE_SITE != 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

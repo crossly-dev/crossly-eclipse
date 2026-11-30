@@ -1,0 +1,56 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 6 * * 1' # weekly: catches drift against the Eclipse release repository and the recipe corpus
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Templates match the schema
+        run: node scripts/gen-templates.js --check
+      - name: Lint XML (plugin.xml, feature.xml, category.xml, templates, poms)
+        run: |
+          python3 - <<'PY'
+          import glob, sys, xml.dom.minidom
+          files = ['bundles/net.crossly.eclipse/plugin.xml', 'features/net.crossly.eclipse.feature/feature.xml',
+                   'releng/net.crossly.eclipse.site/category.xml', 'bundles/net.crossly.eclipse/templates/crossly-templates.xml']
+          files += glob.glob('**/pom.xml', recursive=True)
+          for f in files:
+              xml.dom.minidom.parse(f)
+              print('ok', f)
+          PY
+      - name: Versions agree (pom, MANIFEST.MF, feature.xml)
+        run: bash scripts/version.sh
+      - name: Fetch the public recipe corpus
+        run: git clone --depth 1 https://github.com/crossly-dev/crossly-recipes recipes-corpus || echo "crossly-recipes not reachable; that test is skipped"
+      - name: Unit tests (parser, did-you-mean, hover, templates, corpus)
+        env:
+          RECIPES_DIR: recipes-corpus
+        run: |
+          javac -Xlint:all -Werror -d build/tests bundles/net.crossly.eclipse/src/net/crossly/eclipse/core/*.java tests/CoreTests.java
+          java -cp build/tests:bundles/net.crossly.eclipse CoreTests
+      - name: Build the plugin, feature and p2 update site (Tycho, against Eclipse 2024-06)
+        run: mvn -B -ntp verify
+      - name: Show what is in the update site
+        run: |
+          ls -la releng/net.crossly.eclipse.site/target/repository releng/net.crossly.eclipse.site/target/repository/plugins releng/net.crossly.eclipse.site/target/repository/features
+          unzip -l releng/net.crossly.eclipse.site/target/repository/plugins/net.crossly.eclipse_*.jar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: update-site
+          path: releng/net.crossly.eclipse.site/target/repository/
