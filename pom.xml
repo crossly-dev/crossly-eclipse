@@ -24,7 +24,7 @@
   </modules>
 
   <properties>
-    <tycho.version>4.0.13</tycho.version>
+    <tycho.version>5.0.4</tycho.version>
     <!-- The oldest Eclipse release this plugin supports. Everything is compiled against it. -->
     <eclipse.release>https://download.eclipse.org/releases/2024-06/</eclipse.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
